@@ -206,3 +206,9 @@ h2[id] { scroll-margin-top: 16px; }
 .related { margin: 40px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
 .related h2 { font-size: 1.15rem; margin: 0 0 10px; }
 .related ul { display: flex; flex-wrap: wrap; gap: 8px 18px; list-style: none; padding: 0; margin: 0; }
+
+/* Robot price index: sortable headers */
+.price-index th button { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.price-index th button::after { content: " \2195"; opacity: .5; }
+.price-index th[aria-sort] button::after { opacity: 1; }
+#pi-filter { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); min-width: 16rem; max-width: 100%; }
