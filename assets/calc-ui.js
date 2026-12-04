@@ -5,7 +5,15 @@
   if (!form || !window.RobotCalc) return;
   var $ = function (id) { return document.getElementById(id); };
   var ROUTES = ['buy', 'hp', 'lease', 'raas'];
-  var NAMES = window.RobotCalc.ROUTE_NAMES;
+  // The equipment page reuses this calculator: data-thing renames "robot"; data-names and data-doing
+  // (small JSON objects keyed by route) rename the options, e.g. {"hp":"Finance","raas":"Rent"}.
+  var THING = form.getAttribute('data-thing') || 'robot';
+  function jsonAttr(name) { try { return JSON.parse(form.getAttribute(name) || '{}'); } catch (e) { return {}; } }
+  var NAMES = {}, DOING = { buy: 'buying outright', hp: 'hire purchase', lease: 'leasing', raas: 'paying per result' };
+  var nameOver = jsonAttr('data-names'), doingOver = jsonAttr('data-doing');
+  for (var nk in window.RobotCalc.ROUTE_NAMES) NAMES[nk] = nameOver[nk] || window.RobotCalc.ROUTE_NAMES[nk];
+  for (var dk in doingOver) DOING[dk] = doingOver[dk];
+  var RAAS_NAME = NAMES.raas;
   var cur = '$';
   var initial = {};
   form.querySelectorAll('input, select').forEach(function (el) {
@@ -63,7 +71,6 @@
     var close = r.margin < 0.02 * second.npv;
 
     // Verdict, in plain words. Options are named as things you do ("leasing"), lower case mid-sentence.
-    var DOING = { buy: 'buying outright', hp: 'hire purchase', lease: 'leasing', raas: 'paying per result' };
     var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
     var a = DOING[r.winner], b = DOING[r.ranked[1]];
     $('verdict').innerHTML = close
@@ -84,24 +91,23 @@
         k === 'hp' ? ['Monthly payment', fmt(r.hpPayment)] : k === 'lease' ? ['Monthly payment', fmt(o.leasePayment)] : null,
         ['Total cash, not adjusted for timing', fmt(x.totalCash)]
       ].filter(Boolean);
-      return '<article class="route r-' + k + (win ? ' win' : '') + '"><h3>' + esc(x.name) + (win ? '<span class="badge">Lowest</span>' : '') + '</h3><dl>' +
+      return '<article class="route r-' + k + (win ? ' win' : '') + '"><h3>' + esc(NAMES[k]) + (win ? '<span class="badge">Lowest</span>' : '') + '</h3><dl>' +
         rows.map(function (row) { return '<div><dt>' + row[0] + '</dt><dd' + (row[2] ? ' class="key"' : '') + '>' + row[1] + '</dd></div>'; }).join('') +
         '</dl></article>';
     }).join('');
     // Plain-English "why" box, right under the verdict. Catches the case where the cheapest option
     // has the bigger cash total, which looks back to front to anyone not used to discounting.
-    var NAMES = { buy: 'buying outright', hp: 'hire purchase', lease: 'leasing', raas: 'paying per result' };
     var lowCash = ROUTES.slice().sort(function (p, q) { return r.routes[p].totalCash - r.routes[q].totalCash; })[0];
     var why;
     if (lowCash !== r.winner && r.routes[r.winner].totalCash > r.routes[lowCash].totalCash + 1) {
       var W = r.routes[r.winner], L = r.routes[lowCash];
-      why = '<h3>Why ' + NAMES[r.winner] + ' comes out cheaper, even though you pay more in total</h3>' +
-        '<p>Add up the payments and ' + NAMES[lowCash] + ' looks cheaper: ' + fmt(L.totalCash) + ', against ' + fmt(W.totalCash) + ' for ' + NAMES[r.winner] + '. ' +
-        'But ' + NAMES[lowCash] + ' means handing over ' + fmt(L.dayOne) + ' on day one, while ' + NAMES[r.winner] + ' asks for ' + fmt(W.dayOne) + ' and spreads the rest over ' + o.termYears + ' years.</p>' +
+      why = '<h3>Why ' + DOING[r.winner] + ' comes out cheaper, even though you pay more in total</h3>' +
+        '<p>Add up the payments and ' + DOING[lowCash] + ' looks cheaper: ' + fmt(L.totalCash) + ', against ' + fmt(W.totalCash) + ' for ' + DOING[r.winner] + '. ' +
+        'But ' + DOING[lowCash] + ' means handing over ' + fmt(L.dayOne) + ' on day one, while ' + DOING[r.winner] + ' asks for ' + fmt(W.dayOne) + ' and spreads the rest over ' + o.termYears + ' years.</p>' +
         '<p>Money you have not paid out yet can keep earning, or save you borrowing elsewhere. You told us your money is worth ' + pct(o.costOfCapital) + ' a year, and at that rate the delay is worth more than the extra you pay.';
       var rate = r.winner === 'lease' ? r.leaseAPR : r.winner === 'hp' ? o.hpRate : null;
       if (rate !== null && rate >= 0 && rate < o.costOfCapital && lowCash === 'buy') {
-        why += ' Put simply, the ' + (r.winner === 'lease' ? 'lease' : 'hire purchase') + ' is a loan at about ' + pct(rate) + ', which is cheaper than your money. If your money is worth less than that, for example savings earning 4%, buying will usually come out cheaper. Try it in “Your cost of capital”.';
+        why += ' Put simply, the ' + (r.winner === 'lease' ? 'lease' : DOING.hp) + ' is a loan at about ' + pct(rate) + ', which is cheaper than your money. If your money is worth less than that, for example savings earning 4%, buying will usually come out cheaper. Try it in “Your cost of capital”.';
       }
       why += '</p>';
     } else {
@@ -123,20 +129,20 @@
           : diff < -0.005
             ? 'That is below your cost of capital of ' + pct(o.costOfCapital) + ', so the lease is cheap finance. Check what you give up for it.'
             : 'That is close to your cost of capital of ' + pct(o.costOfCapital) + ', so leasing is roughly the same as borrowing to buy.') + '</p>' +
-        '<p class="muted">Worked out from the price, payments, fees, payment timing and ' + (o.leaseEnd === 'buyout' ? 'the buy-out price' : 'the resale value you hand back with the robot') + '. ' +
-        'Your hire purchase rate is ' + pct(o.hpRate) + (apr > o.hpRate + 0.0005 ? ', so hire purchase is the cheaper loan.' : apr < o.hpRate - 0.0005 ? ', so the lease is the cheaper loan.' : ', about the same.') +
-        ' Hire purchase also lets you claim any grant and the tax write-down, because you own the robot.</p>';
+        '<p class="muted">Worked out from the price, payments, fees, payment timing and ' + (o.leaseEnd === 'buyout' ? 'the buy-out price' : 'the resale value you hand back with the ' + THING) + '. ' +
+        'Your ' + DOING.hp + ' rate is ' + pct(o.hpRate) + (apr > o.hpRate + 0.0005 ? ', so ' + DOING.hp + ' is the cheaper loan.' : apr < o.hpRate - 0.0005 ? ', so the lease is the cheaper loan.' : ', about the same.') +
+        ' ' + NAMES.hp + ' also lets you claim any grant and the tax write-down, because you own the ' + THING + '.</p>';
     }
 
     // What flips it
     var fp = $('flipsPanel');
     if (!r.flips.length) {
-      fp.innerHTML = '<h3>What would change the answer</h3><p>None of the main inputs flips the result within a realistic range. ' + esc(w.name) + ' wins comfortably.</p>';
+      fp.innerHTML = '<h3>What would change the answer</h3><p>None of the main inputs flips the result within a realistic range. ' + esc(NAMES[r.winner]) + ' wins comfortably.</p>';
     } else {
       fp.innerHTML = '<h3>What would change the answer</h3><ul>' + r.flips.map(function (f) {
         var val = f.kind === 'pct' ? pct(f.threshold) : f.kind === 'hours' ? num(f.threshold) + ' hours' : fmt(f.threshold, f.threshold < 100 ? 2 : 0);
         var now = f.kind === 'pct' ? pct(f.current) : f.kind === 'hours' ? num(f.current) + ' hours' : fmt(f.current, f.current < 100 ? 2 : 0);
-        return '<li><strong>' + esc(f.newWinnerName) + '</strong> becomes cheapest if the ' + esc(f.label) + ' is ' + f.direction + ' <span class="num">' + val + '</span> (now ' + now + ').</li>';
+        return '<li><strong>' + esc(NAMES[f.newWinner] || f.newWinnerName) + '</strong> becomes cheapest if the ' + esc(f.key === 'raasPrice' ? RAAS_NAME.toLowerCase() + ' price' : f.label) + ' is ' + f.direction + ' <span class="num">' + val + '</span> (now ' + now + ').</li>';
       }).join('') + '</ul>';
     }
 
@@ -144,9 +150,9 @@
     var hn = $('hoursNote');
     if (r.breakEvenHours) {
       var b = r.breakEvenHours.buy, l = r.breakEvenHours.lease, h = r.breakEvenHours.hp;
-      hn.textContent = 'Paying per ' + (o.raasBasis === 'hour' ? 'hour' : 'task') + ' gets dearer the more you use the robot. ' +
+      hn.textContent = 'Paying per ' + (o.raasBasis === 'hour' ? 'hour' : 'task') + ' gets dearer the more you use the ' + THING + '. ' +
         (b ? 'Buying becomes cheaper above about ' + num(b) + ' hours a year. ' : 'Buying doesn\'t overtake it at any level of use. ') +
-        (h ? 'Hire purchase becomes cheaper above about ' + num(h) + ' hours. ' : '') +
+        (h ? NAMES.hp + ' becomes cheaper above about ' + num(h) + ' hours. ' : '') +
         (l ? 'Leasing becomes cheaper above about ' + num(l) + ' hours.' : '');
     } else {
       hn.textContent = 'With a fixed monthly fee, more use lowers the cost per hour for every option, so the ranking doesn\'t depend on hours. Switch the pay-per-result charge to per hour to see a break-even point.';
