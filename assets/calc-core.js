@@ -26,6 +26,9 @@
     downtimePct: 0.03,
     resalePct: 0.20,
     firstYearWriteOffPct: 1.0,
+    writeOffMethod: 'even',   // 'even' (rest spread evenly), 'declining' (reducing balance, pool closes
+                              // at the end) or 'pool' (reducing balance, the pool carries on after the term)
+    decliningRate: 0.20,      // yearly reducing-balance rate, e.g. Canada Class 8 20%, India 15%
     grant: 0,
     // Hire purchase
     hpDepositPct: 0.10,
@@ -88,6 +91,40 @@
     return a;
   }
 
+  // Reducing-balance write-down (Canada's CCA, India's written-down value, the UK main pool).
+  // Year 1 gets firstPct of the cost; each later year gets `rate` of what is left.
+  // At the end of the term the robot is sold for `resale`:
+  //  - 'declining': the pool closes. What is left is claimed in the last year (a terminal loss)
+  //    and the sale price is taxed as income, so the net is the same as claiming (left - resale).
+  //  - 'pool': other assets keep the pool open. The sale price comes off the pool and the rest
+  //    keeps being written down at `rate` a year forever. We add the today's-value equivalent of
+  //    that endless tail in the last year: left x rate / (cost of capital + rate). If the sale
+  //    price is more than what is left, the excess is taxed at once (recapture).
+  // Returns { capital: per-year write-down, taxResale: whether resale should also be taxed as income }.
+  function decliningAllowances(base, firstPct, rate, years, method, resale, costOfCapital) {
+    var a = zeros(years + 1);
+    if (base <= 0 && !(method === 'pool' && resale > 0)) return { capital: a, taxResale: true };
+    var left = Math.max(0, base);
+    for (var y = 1; y <= years; y++) {
+      var claim = y === 1 ? left * firstPct : left * rate;
+      a[y] = claim; left -= claim;
+    }
+    if (method === 'pool') {
+      var pool = left - resale;
+      a[years] += pool >= 0 ? pool * rate / (costOfCapital + rate) : pool;
+      return { capital: a, taxResale: false };
+    }
+    a[years] += left;
+    return { capital: a, taxResale: true };
+  }
+
+  // Picks the write-down the user chose. resale = sale value at the end that belongs to this asset.
+  function capitalRelief(o, base, resale) {
+    if (o.writeOffMethod === 'declining' || o.writeOffMethod === 'pool')
+      return decliningAllowances(base, o.firstYearWriteOffPct, o.decliningRate, o.termYears, o.writeOffMethod, resale, o.costOfCapital);
+    return { capital: allowances(base, o.firstYearWriteOffPct, o.termYears), taxResale: true };
+  }
+
   // Adds tax relief to a flow array. deductible[m] = cost deductible in month m,
   // capital[y] = write-down in year y, taxable[m] = taxable income in month m (resale).
   function applyTax(flows, deductible, capital, taxable, taxRate, years) {
@@ -113,8 +150,9 @@
     var running = (o.price * o.maintenancePct + o.softwarePerYear + o.price * o.insurancePct) / 12;
     for (var m = 1; m <= N; m++) { f[m] += running; ded[m] += running; }
     var resale = o.price * o.resalePct;
-    f[N] -= resale; inc[N] += resale;
-    applyTax(f, ded, allowances(capitalCost, o.firstYearWriteOffPct, o.termYears), inc, o.taxRate, o.termYears);
+    var rel = capitalRelief(o, capitalCost, resale);
+    f[N] -= resale; if (rel.taxResale) inc[N] += resale;
+    applyTax(f, ded, rel.capital, inc, o.taxRate, o.termYears);
     return f;
   }
 
@@ -144,8 +182,9 @@
     var running = (o.price * o.maintenancePct + o.softwarePerYear + o.price * o.insurancePct) / 12;
     for (var m2 = 1; m2 <= N; m2++) { f[m2] += running; ded[m2] += running; }
     var resale = o.price * o.resalePct;
-    f[N] += o.hpOptionFee - resale; ded[N] += o.hpOptionFee; inc[N] += resale;
-    applyTax(f, ded, allowances(capitalCost, o.firstYearWriteOffPct, o.termYears), inc, o.taxRate, o.termYears);
+    var rel = capitalRelief(o, capitalCost, resale);
+    f[N] += o.hpOptionFee - resale; ded[N] += o.hpOptionFee; if (rel.taxResale) inc[N] += resale;
+    applyTax(f, ded, rel.capital, inc, o.taxRate, o.termYears);
     return f;
   }
 
@@ -162,7 +201,7 @@
       var resale = o.price * o.resalePct;
       f[N] += o.leaseBuyout - resale; ded[N] += o.leaseBuyout; inc[N] += resale;
     }
-    applyTax(f, ded, allowances(integration, o.firstYearWriteOffPct, o.termYears), inc, o.taxRate, o.termYears);
+    applyTax(f, ded, capitalRelief(o, integration, 0).capital, inc, o.taxRate, o.termYears);
     return f;
   }
 
@@ -232,6 +271,7 @@
     if (o.downtimePct < 0 || o.downtimePct >= 1) errors.push('Downtime must be between 0% and 99%.');
     if (!(o.hpDepositPct >= 0 && o.hpDepositPct <= 1)) errors.push('Hire purchase deposit must be between 0% and 100%.');
     if (o.firstYearWriteOffPct < 0 || o.firstYearWriteOffPct > 1) errors.push('First-year write-off must be between 0% and 100%.');
+    if ((o.writeOffMethod === 'declining' || o.writeOffMethod === 'pool') && !(o.decliningRate > 0 && o.decliningRate <= 1)) errors.push('Yearly reducing-balance rate must be between 1% and 100%.');
     return errors;
   }
 
@@ -376,6 +416,6 @@
     ROUTE_NAMES: ROUTE_NAMES,
     compute: compute,
     _internal: { presentValue: presentValue, annuityFactor: annuityFactor, leaseAPR: leaseAPR,
-      buyFlows: buyFlows, hpFlows: hpFlows, hpPayment: hpPayment, leaseFlows: leaseFlows, raasFlows: raasFlows, allowances: allowances, withDefaults: withDefaults }
+      buyFlows: buyFlows, hpFlows: hpFlows, hpPayment: hpPayment, leaseFlows: leaseFlows, raasFlows: raasFlows, allowances: allowances, decliningAllowances: decliningAllowances, withDefaults: withDefaults }
   };
 });
