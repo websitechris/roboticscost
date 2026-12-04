@@ -1,0 +1,23 @@
+# Tells Bing (and other IndexNow search engines) about changed pages after each push to main.
+# The key file 19df5f5492367ea6e4071357b5b61c2b.txt is served from the site root (written by build.py).
+name: IndexNow ping
+on:
+  push:
+    branches: [main]
+    paths: ['**/index.html', 'sitemap.xml']
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Wait for Hostinger to deploy
+        run: sleep 90
+      - name: Send changed URLs
+        run: |
+          KEY=19df5f5492367ea6e4071357b5b61c2b
+          URLS=$(git diff --name-only HEAD~1 HEAD -- '*index.html' | sed -e 's#index.html$##' -e 's#^#https://roboticscost.com/#' | jq -R . | jq -s -c .)
+          if [ "$URLS" = "[]" ]; then URLS='["https://roboticscost.com/"]'; fi
+          BODY=$(jq -n -c --argjson u "$URLS" --arg k "$KEY" '{host:"roboticscost.com",key:$k,keyLocation:("https://roboticscost.com/"+$k+".txt"),urlList:$u}')
+          curl -s -o /dev/null -w "IndexNow HTTP %{http_code}\n" -X POST https://api.indexnow.org/indexnow -H 'Content-Type: application/json; charset=utf-8' -d "$BODY"
