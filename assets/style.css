@@ -226,3 +226,12 @@ h2[id] { scroll-margin-top: 16px; }
 body.consent-open { padding-bottom: 180px; }
 @media (max-width: 520px) { body.consent-open { padding-bottom: 300px; } }
 .foot-link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+
+/* Homepage price news, built from news.json by build.py */
+.news { margin-top: 36px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; max-width: 760px; }
+.news h2 { margin-top: 0; }
+.news h3 { font-size: 1.1rem; margin: 18px 0 6px; }
+.news ul { padding-left: 1.2rem; margin: 0; }
+.news li { margin: 8px 0; }
+.news .tag { display: inline-block; font-size: .85rem; font-weight: 700; padding: 1px 8px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); margin-right: 4px; }
+.news .hint { color: var(--muted); font-size: .95rem; }
