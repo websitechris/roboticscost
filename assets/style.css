@@ -1,34 +1,35 @@
-/* Layout: a calm, readable reference site. One content column for articles; the calculator splits into inputs | results on wide screens.
-   Tokens: cool steel neutrals, one steel-blue accent, three fixed route colours used everywhere a route appears. */
+/* Design C "Friendly guide with pictures" (chosen 12 Dec 2026; rules in project files roboticscost/DESIGN.md).
+   Warm cream background, one teal accent, serif headings, sans body, four fixed route colours used everywhere a route appears. */
 :root {
-  --bg: #f5f7f9;
+  --bg: #fbf7f0;
   --surface: #ffffff;
-  --ink: #16202a;
-  --muted: #4b5a6a;
-  --line: #d3dae2;
-  --accent: #1b5a96;
+  --ink: #2a2420;
+  --muted: #5e544b;
+  --line: #e6dccd;
+  --accent: #0f766e;
   --accent-ink: #ffffff;
   --buy: #1b5a96;
   --lease: #a8571a;
   --raas: #23775b;
   --hp: #6a4c9c;
-  --good-bg: #e6f2ec;
-  --warn-bg: #fbf0e3;
+  --good-bg: #e3f1ee;
+  --warn-bg: #fbeedd;
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-head: Georgia, "Times New Roman", serif;
   --font-num: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-  --radius: 6px;
+  --radius: 12px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #10151b; --surface: #18202a; --ink: #e7ecf1; --muted: #a8b5c2; --line: #2d3946;
-    --accent: #84b8ec; --accent-ink: #0c1a28; --buy: #84b8ec; --lease: #f0a463; --raas: #6fcaa5; --hp: #bba3ea;
-    --good-bg: #16302a; --warn-bg: #33261a; color-scheme: dark;
+    --bg: #1a1714; --surface: #24201c; --ink: #f1ebe3; --muted: #c4b8aa; --line: #3d362f;
+    --accent: #5ec8bb; --accent-ink: #10201e; --buy: #84b8ec; --lease: #f0a463; --raas: #6fcaa5; --hp: #bba3ea;
+    --good-bg: #173029; --warn-bg: #33261a; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #10151b; --surface: #18202a; --ink: #e7ecf1; --muted: #a8b5c2; --line: #2d3946;
-  --accent: #84b8ec; --accent-ink: #0c1a28; --buy: #84b8ec; --lease: #f0a463; --raas: #6fcaa5; --hp: #bba3ea;
-  --good-bg: #16302a; --warn-bg: #33261a; color-scheme: dark;
+  --bg: #1a1714; --surface: #24201c; --ink: #f1ebe3; --muted: #c4b8aa; --line: #3d362f;
+  --accent: #5ec8bb; --accent-ink: #10201e; --buy: #84b8ec; --lease: #f0a463; --raas: #6fcaa5; --hp: #bba3ea;
+  --good-bg: #173029; --warn-bg: #33261a; color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -41,7 +42,7 @@ body {
 a { color: var(--accent); text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; font-family: var(--font-head); }
 h1 { font-size: 2.1rem; letter-spacing: -0.01em; }
 h2 { font-size: 1.45rem; }
 h3 { font-size: 1.1rem; }
@@ -55,7 +56,7 @@ p { margin: 0; }
 }
 .site-head { border-bottom: 1px solid var(--line); background: var(--surface); }
 .site-head .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-block: 14px; }
-.brand { font-weight: 700; font-size: 1.15rem; color: var(--ink); text-decoration: none; }
+.brand { font-family: var(--font-head); font-weight: 700; font-size: 1.3rem; color: var(--ink); text-decoration: none; }
 .brand span { color: var(--accent); }
 .site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .nav-item { position: relative; }
@@ -235,3 +236,24 @@ body.consent-open { padding-bottom: 180px; }
 .news li { margin: 8px 0; }
 .news .tag { display: inline-block; font-size: .85rem; font-weight: 700; padding: 1px 8px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); margin-right: 4px; }
 .news .hint { color: var(--muted); font-size: .95rem; }
+
+/* ---------- Design C: homepage hero and photo cards (12 Dec 2026) ---------- */
+.home-hero { display: grid; gap: 20px; }
+.home-hero h1 { font-size: 2.3rem; }
+.home-hero .hero-img { margin: 0 !important; }
+.home-hero .hero-img img { max-width: 100% !important; border-radius: var(--radius) !important; }
+@media (min-width: 1024px) {
+  .home-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; padding-block: 16px 8px; }
+  .home-hero h1 { font-size: 3rem; }
+  .home-hero .hero-text { grid-column: 1; grid-row: 1; }
+  .home-hero .hero-img { grid-column: 2; grid-row: 1; }
+}
+.photo-cards { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1024px) { .photo-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; } }
+@media (max-width: 420px) { .photo-cards { grid-template-columns: minmax(0, 1fr); } }
+.photo-cards a { display: flex; flex-direction: column; height: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; text-decoration: none; color: var(--ink); }
+.photo-cards a:hover { border-color: var(--accent); box-shadow: 0 6px 18px rgba(60,40,20,.10); }
+.photo-cards img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+.photo-cards b { font-family: var(--font-head); font-size: 1.15rem; padding: 12px 16px 2px; }
+.photo-cards span { color: var(--accent); font-weight: 600; padding: 0 16px 14px; }
+.home-types { margin-top: 40px; }
